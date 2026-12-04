@@ -2,7 +2,8 @@
 
 from collections.abc import Callable
 
-from core.catalog import WEAPONS, CatalogEntry, CharacterCatalog
+from core.catalog import WEAPONS, CharacterCatalog, Query
+from core.view_models import CharacterViewModel, to_view_model
 
 from .args import Args
 from .facade import CLI, Command, ICommandStrategy
@@ -11,19 +12,21 @@ from .renderables import IRenderable, IRenderer, Message, Table
 Ask = Callable[[str], str]
 
 
-class EntryCard(IRenderable):
-    """Standard view of one character."""
+class CharacterCard(IRenderable):
+    """Console view of a CharacterViewModel."""
 
-    def __init__(self, entry: CatalogEntry) -> None:
-        self._entry = entry
+    def __init__(self, model: CharacterViewModel) -> None:
+        self._model = model
 
     def render(self, renderer: IRenderer) -> None:
-        e = self._entry
+        m = self._model
+        renderer.message(f"{m.heading}  {m.stars}")
         renderer.table(["Field", "Value"], [
-            ["Id", e.identifier], ["Name", e.name], ["Rarity", str(e.rarity)],
-            ["Weapon", e.weapon_type], ["Source", e.source],
-            ["Image", e.image_url or "-"]])
-        renderer.message(e.description or "No description")
+            ["Id", m.identifier], *[list(fact) for fact in m.facts],
+            ["Image", m.image_url or "-"]])
+        renderer.message(m.description)
+        for section in m.sections:
+            renderer.message("\n".join([f"\n{section.title}:", *section.lines]))
 
 
 class _Base(Command):
@@ -58,7 +61,30 @@ class ShowCommand(_Base):
     name, usage = "show", "show <id>"
 
     def execute(self, args: Args) -> None:
-        self._cli.display(EntryCard(self._catalog.get(self._one_argument(args))))
+        profile = self._catalog.get(self._one_argument(args))
+        self._cli.display(CharacterCard(to_view_model(profile)))
+
+
+class SearchCommand(_Base):
+    name = "search"
+    usage = ("search [--name text] [--element X] [--weapon Y] [--rarity N] "
+             "[--sort name|rarity]")
+
+    def execute(self, args: Args) -> None:
+        options = args.options
+        allowed = {"name", "element", "weapon", "rarity", "sort"}
+        if args.args or set(options) - allowed or True in options.values():
+            raise ValueError(self.usage)
+        rarity = options.get("rarity", "0")
+        if not rarity.isdecimal():
+            raise ValueError("Rarity must be a number")
+        found = self._catalog.search(Query(**{**options, "rarity": int(rarity)}))
+        if found:
+            self._cli.display(Table(["Id", "Name", "Rarity", "Element", "Weapon"], [
+                [p.identifier, p.name, str(p.rarity), p.element or "-", p.weapon_type or "-"]
+                for p in found]))
+        else:
+            self._say("Nothing found among loaded characters. See update --details")
 
 
 class CreateCommand(_Base):
@@ -90,16 +116,20 @@ class DeleteCommand(_Base):
 
 
 class UpdateCommand(_Base):
-    name, usage = "update", "update  (load the list from the server)"
+    name, usage = "update", "update [--details]  (load the list, optionally all characters)"
 
     def execute(self, args: Args) -> None:
         self._say("Loading...")
         self._say(f"Characters on the server: {self._catalog.update()}")
+        if "details" in args.options:
+            loaded, failed = self._catalog.load_details()
+            self._say(f"Details loaded: {loaded}, failed: {len(failed)}")
 
 
 class OutputStrategy(ICommandStrategy):
     def __init__(self, cli: CLI, catalog: CharacterCatalog) -> None:
-        self._commands = [ListCommand(cli, catalog), ShowCommand(cli, catalog)]
+        self._commands = [ListCommand(cli, catalog), ShowCommand(cli, catalog),
+                          SearchCommand(cli, catalog)]
 
     def commands(self) -> list[Command]:
         return self._commands

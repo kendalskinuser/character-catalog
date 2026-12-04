@@ -1,4 +1,4 @@
-"""Entry point: python main.py [--catalog | --chars | --text]."""
+"""Entry point: python main.py [--catalog [--offline] | --chars | --text]."""
 
 import sys
 from pathlib import Path
@@ -35,9 +35,13 @@ def choose_mode(arguments: list[str]) -> str:
 
 
 def main() -> None:
-    mode = choose_mode(sys.argv[1:])
+    arguments = sys.argv[1:]
+    offline = "--offline" in arguments
+    arguments = [a for a in arguments if a != "--offline"]
+    mode = "catalog" if offline and not arguments else choose_mode(arguments)
     if mode == "catalog":
-        run_catalog(SAVES / "catalog.json")
+        name = "catalog_offline.json" if offline else "catalog.json"
+        run_catalog(SAVES / name, offline)
         return
     terminal = Terminal(ConsoleReader(), ConsoleDisplayer())
     repository = JsonRepository(SAVES / f"{mode}.json")

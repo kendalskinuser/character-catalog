@@ -57,7 +57,7 @@ classDiagram
     IRenderer <|.. ConsoleRenderer
     IRenderable <|.. Message
     IRenderable <|.. Table
-    IRenderable <|.. EntryCard
+    IRenderable <|.. CharacterCard
 ```
 
 ### Обробка команди
@@ -72,9 +72,10 @@ classDiagram
 |---|---|---|
 | Вивід | `list [--source api\|user]` | список персонажів |
 | Вивід | `show <id>` | картка з посиланням на портрет |
+| Вивід | `search [опції]` | фільтр і сортування |
 | Трансформація | `create` | діалог створення, одразу зберігається |
 | Трансформація | `delete <id>` | видалення власного персонажа |
-| Інфраструктура | `update` | оновлення списку з сервера |
+| Інфраструктура | `update [--details]` | оновлення списку з сервера |
 | Загальні | `help`, `exit` | довідка, вихід |
 
 ### Рішення
@@ -87,16 +88,54 @@ classDiagram
 ### Шаблони
 Facade (`CLI`), Strategy (`ICommandStrategy`, `IRenderer`), Command (`Command`).
 
-## 5. Дані
+## 5. Бізнес-логіка (core)
+
+### Потік даних
+```mermaid
+flowchart LR
+    S[ICharacterSource] -->|JSON| P[CharacterParser]
+    P --> M[CharacterProfile]
+    M --> C[CharacterCatalog]
+    C --> V[to_view_model]
+    V --> VM[CharacterViewModel]
+    VM --> UI[CLI, згодом GUI]
+```
+
+### Відповідність полів
+| JSON API | CharacterProfile | Правило |
+|---|---|---|
+| name | name | обов'язкове |
+| rarity | rarity | обов'язкове, ціле 1-5 |
+| title, vision, nation, weapon, description | title, element, nation, weapon_type, description | немає - порожній рядок |
+| skillTalents, passiveTalents, constellations | talents (kind) | записи без назви пропускаються |
+
+### View model
+`CharacterViewModel` містить лише готові для показу значення: заголовок, зірки за рідкістю,
+колір елемента, посилання на портрет, факти, опис і секції талантів. Графічний інтерфейс
+не повинен знати про JSON.
+
+### Правила каталогу
+- створення: унікальний id, рідкість 4 або 5, відомий тип зброї, посилання http(s);
+- видаляти можна лише власних персонажів;
+- пошук: ім'я (частина), елемент, зброя, рідкість; сортування за іменем або рідкістю;
+- пошук охоплює лише вже завантажених персонажів (`update --details` завантажує всіх);
+- завантажений JSON кешується, некоректні дані в кеш не потрапляють;
+- `update` оновлює список і очищує кеш.
+
+### Залежності
+`core` оголошує інтерфейс `ICharacterSource`, а `infra` його реалізує: `GenshinApi`
+(сервер) та `StubCharacterSource` (вигадані тестові дані, `--offline`).
+
+## 6. Дані
 `saves/catalog.json` містить список id із сервера та персонажів користувача
 (id, name, rarity, weapon_type, description, image_url, source).
-Описи персонажів із сервера не кешуються: `show` потребує мережі.
+Також зберігається кеш JSON уже завантажених персонажів: їх можна переглядати без мережі.
 
-## 6. Зовнішній API
+## 7. Зовнішній API
 `https://genshin.jmp.blue`: `/characters`, `/characters/{id}`, `/characters/{id}/portrait`.
 
-## 7. Тестування
+## 8. Тестування
 `python -m unittest discover -s tests -t . -v`. Мережа замінена стабом, консоль - списком рядків.
 
-## 8. Подальший розвиток
-Редагування записів, кешування описів, графічний інтерфейс.
+## 9. Подальший розвиток
+Редагування записів, графічний інтерфейс.

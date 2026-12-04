@@ -6,6 +6,7 @@ import urllib.request
 from abc import ABC, abstractmethod
 from urllib.parse import quote
 
+from core.catalog import ICharacterSource
 from core.models import CharacterInfo, SkillInfo, WeaponInfo
 
 
@@ -25,7 +26,7 @@ class UrllibHttpClient(IHttpClient):
             raise ValueError(f"Request failed: {error}") from None
 
 
-class GenshinApi:
+class GenshinApi(ICharacterSource):
     """Reads characters and weapons and converts them into models."""
 
     def __init__(self, client: IHttpClient,
@@ -56,6 +57,9 @@ class GenshinApi:
                               int(float(data["baseAttack"])))
         except (KeyError, TypeError, ValueError):
             raise ValueError("Unexpected weapon data from the API") from None
+
+    def character_json(self, identifier: str) -> object:
+        return self._get("characters", identifier)
 
     def portrait_url(self, identifier: str) -> str:
         return f"{self._base}/characters/{quote(identifier, safe='')}/portrait"
