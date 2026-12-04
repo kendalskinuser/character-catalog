@@ -1,0 +1,26 @@
+create char
+Anna
+100
+2
+20
+create char
+Bob
+80
+5
+15
+create ability --id fire
+Fire
+damage
+30
+create item
+Sword
+weapon
+5
+0
+
+add --char_id c1 --id fire
+add --char_id c1 --id i1
+act ability c1 c2 --id fire
+save battle
+ls char
+exit

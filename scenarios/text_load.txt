@@ -1,0 +1,7 @@
+load article
+cd Intro
+add leaf paragraph
+After load
+print --whole --id
+export article.txt
+exit

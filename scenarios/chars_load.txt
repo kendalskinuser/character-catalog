@@ -1,0 +1,6 @@
+load battle
+ls char
+ls item
+act attack Anna Bob
+ls char --id c1
+exit

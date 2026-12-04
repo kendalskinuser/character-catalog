@@ -1,0 +1,7 @@
+remote characters
+remote weapons
+import char albedo
+import weapon dull-blade
+add --char_id c1 --id i1
+show c1
+exit
