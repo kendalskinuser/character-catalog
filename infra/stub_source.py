@@ -1,8 +1,10 @@
 """Offline stub with invented test characters, for work without the server."""
 
+from base64 import b64decode
 from copy import deepcopy
 
 from core.catalog import ICharacterSource
+from core.portraits import IImageSource
 
 DATA = {
     "test-knight": {"name": "Test Knight", "title": "Sample hero", "vision": "Geo",
@@ -27,4 +29,15 @@ class StubCharacterSource(ICharacterSource):
         return deepcopy(DATA[identifier])
 
     def portrait_url(self, identifier: str) -> str:
-        return ""
+        return f"stub://{identifier}"
+
+
+# a 1x1 pixel PNG
+PIXEL = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+
+
+class StubImageSource(IImageSource):
+    def fetch(self, url: str) -> bytes:
+        if not url.startswith("stub://"):
+            raise ValueError("Real links are not downloaded in offline mode")
+        return PIXEL

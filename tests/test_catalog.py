@@ -7,6 +7,7 @@ from cli.app import build_cli
 from cli.graphics import ConsoleRenderer
 from core.catalog import CharacterCatalog
 from data.repository import JsonRepository
+from tests.fixtures import NoPortraits
 from infra.api import GenshinApi
 from tests.fixtures import StubHttpClient
 
@@ -23,7 +24,7 @@ class CatalogTests(unittest.TestCase):
         catalog = CharacterCatalog(source or GenshinApi(StubHttpClient()),
                                    JsonRepository(self.path))
         return build_cli(catalog, ConsoleRenderer(self.output.append),
-                         lambda prompt: self.answers.pop(0))
+                         lambda prompt: self.answers.pop(0), NoPortraits())
 
     def text(self):
         return "\n".join(self.output)
@@ -75,7 +76,7 @@ class CatalogTests(unittest.TestCase):
         from cli.strategies import InfrastructureStrategy
         cli = self.cli()
         with self.assertRaises(ValueError):
-            cli.use_strategy(InfrastructureStrategy(cli, Mock()))
+            cli.use_strategy(InfrastructureStrategy(cli, Mock(), Mock()))
 
     def test_control_characters_are_removed(self):
         ConsoleRenderer(self.output.append).message("a\x1b[2J")

@@ -9,6 +9,7 @@ from core.catalog import CharacterCatalog, Query
 from core.parsing import CharacterParser, ParseError
 from core.view_models import DEFAULT_COLOR, to_view_model
 from data.repository import JsonRepository
+from tests.fixtures import NoPortraits
 from infra.stub_source import StubCharacterSource
 
 
@@ -76,7 +77,7 @@ class SearchAndCacheTests(unittest.TestCase):
 
     def test_search_command(self):
         output = []
-        cli = build_cli(self.catalog, ConsoleRenderer(output.append), Mock())
+        cli = build_cli(self.catalog, ConsoleRenderer(output.append), Mock(), NoPortraits())
         for line in ("update --details", "search --weapon bow", "search --rarity x"):
             cli.exec_command(line)
         text = "\n".join(output)

@@ -93,6 +93,14 @@ class CharacterCatalog:
             self._save()
         return profile
 
+    def image_url(self, identifier: str) -> str:
+        """Link to the portrait without loading the character details."""
+        if identifier in self.user:
+            return self.user[identifier].image_url
+        if identifier not in self.remote_ids:
+            raise ValueError(f"Unknown character: {identifier}. Try list or update")
+        return self._source.portrait_url(identifier)
+
     def search(self, query: Query) -> list[CharacterProfile]:
         """Filter and sort the characters whose details are already known."""
         if query.sort not in SORT_KEYS:

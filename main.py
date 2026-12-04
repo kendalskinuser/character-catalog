@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from cli.app import run_catalog
+from data.locations import app_folder, migrate
 from data.repository import JsonRepository
 from infra import ConsoleDisplayer, ConsoleReader
 from infra.api import GenshinApi, UrllibHttpClient
@@ -40,8 +41,12 @@ def main() -> None:
     arguments = [a for a in arguments if a != "--offline"]
     mode = "catalog" if offline and not arguments else choose_mode(arguments)
     if mode == "catalog":
-        name = "catalog_offline.json" if offline else "catalog.json"
-        run_catalog(SAVES / name, offline)
+        folder = app_folder()
+        try:
+            migrate(SAVES / "catalog.json", folder / "catalog.json")
+        except OSError as error:
+            print(f"The old save was not copied: {error}")
+        run_catalog(folder, offline)
         return
     terminal = Terminal(ConsoleReader(), ConsoleDisplayer())
     repository = JsonRepository(SAVES / f"{mode}.json")

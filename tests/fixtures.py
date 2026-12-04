@@ -32,3 +32,10 @@ class StubHttpClient(IHttpClient):
         if url not in self._responses:
             raise ValueError(f"Not found: {url}")
         return self._responses[url]
+
+
+class NoPortraits:
+    """Stub of PortraitService for tests that do not deal with images."""
+
+    def cached(self, identifier, url):
+        return None

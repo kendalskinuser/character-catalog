@@ -7,6 +7,7 @@ from abc import ABC, abstractmethod
 from urllib.parse import quote
 
 from core.catalog import ICharacterSource
+from core.portraits import IImageSource
 from core.models import CharacterInfo, SkillInfo, WeaponInfo
 
 
@@ -16,7 +17,17 @@ class IHttpClient(ABC):
         """Return the decoded JSON answer. Raise ValueError on failure."""
 
 
-class UrllibHttpClient(IHttpClient):
+class UrllibHttpClient(IHttpClient, IImageSource):
+    def fetch(self, url: str) -> bytes:
+        if not url.startswith(("http://", "https://")):
+            raise ValueError("Only http and https links are supported")
+        request = urllib.request.Request(url, headers={"User-Agent": "student-project"})
+        try:
+            with urllib.request.urlopen(request, timeout=20) as response:
+                return response.read(5_000_001)
+        except (urllib.error.URLError, OSError, ValueError) as error:
+            raise ValueError(f"Download failed: {error}") from None
+
     def get_json(self, url: str):
         request = urllib.request.Request(url, headers={"User-Agent": "student-project"})
         try:

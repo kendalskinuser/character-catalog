@@ -3,6 +3,7 @@
 from collections.abc import Callable
 
 from core.catalog import WEAPONS, CharacterCatalog, Query
+from core.portraits import PortraitService
 from core.view_models import CharacterViewModel, to_view_model
 
 from .args import Args
@@ -60,9 +61,16 @@ class ListCommand(_Base):
 class ShowCommand(_Base):
     name, usage = "show", "show <id>"
 
+    def __init__(self, cli: CLI, catalog: CharacterCatalog,
+                 portraits: PortraitService) -> None:
+        super().__init__(cli, catalog)
+        self._portraits = portraits
+
     def execute(self, args: Args) -> None:
         profile = self._catalog.get(self._one_argument(args))
         self._cli.display(CharacterCard(to_view_model(profile)))
+        path = self._portraits.cached(profile.identifier, profile.image_url)
+        self._say(f"Local portrait: {path or 'not downloaded'}")
 
 
 class SearchCommand(_Base):
@@ -126,9 +134,59 @@ class UpdateCommand(_Base):
             self._say(f"Details loaded: {loaded}, failed: {len(failed)}")
 
 
+class PortraitCommand(_Base):
+    name, usage = "portrait", "portrait <id> [--refresh]"
+
+    def __init__(self, cli: CLI, catalog: CharacterCatalog,
+                 portraits: PortraitService) -> None:
+        super().__init__(cli, catalog)
+        self._portraits = portraits
+
+    def execute(self, args: Args) -> None:
+        identifier = self._one_argument(args)
+        path, downloaded = self._portraits.get(
+            identifier, self._catalog.image_url(identifier), "refresh" in args.options)
+        self._say(f"{'Downloaded' if downloaded else 'From cache'}: {path}")
+
+
+class PortraitsCommand(PortraitCommand):
+    name, usage = "portraits", "portraits  (download all missing portraits)"
+
+    def execute(self, args: Args) -> None:
+        if args.args:
+            raise ValueError(self.usage)
+        downloaded = cached = failed = skipped = 0
+        for identifier, _ in self._catalog.listing():
+            url = self._catalog.image_url(identifier)
+            if not url:
+                skipped += 1
+                continue
+            try:
+                _, is_new = self._portraits.get(identifier, url)
+                downloaded += is_new
+                cached += not is_new
+            except (ValueError, OSError):
+                failed += 1
+        self._say(f"Downloaded: {downloaded}, already cached: {cached}, "
+                  f"failed: {failed}, without link: {skipped}")
+
+
+class ClearCacheCommand(_Base):
+    name, usage = "clear-cache", "clear-cache  (delete downloaded portraits)"
+
+    def __init__(self, cli: CLI, catalog: CharacterCatalog,
+                 portraits: PortraitService) -> None:
+        super().__init__(cli, catalog)
+        self._portraits = portraits
+
+    def execute(self, args: Args) -> None:
+        self._say(f"Deleted files: {self._portraits.clear()}")
+
+
 class OutputStrategy(ICommandStrategy):
-    def __init__(self, cli: CLI, catalog: CharacterCatalog) -> None:
-        self._commands = [ListCommand(cli, catalog), ShowCommand(cli, catalog),
+    def __init__(self, cli: CLI, catalog: CharacterCatalog,
+                 portraits: PortraitService) -> None:
+        self._commands = [ListCommand(cli, catalog), ShowCommand(cli, catalog, portraits),
                           SearchCommand(cli, catalog)]
 
     def commands(self) -> list[Command]:
@@ -144,8 +202,12 @@ class TransformStrategy(ICommandStrategy):
 
 
 class InfrastructureStrategy(ICommandStrategy):
-    def __init__(self, cli: CLI, catalog: CharacterCatalog) -> None:
-        self._commands = [UpdateCommand(cli, catalog)]
+    def __init__(self, cli: CLI, catalog: CharacterCatalog,
+                 portraits: PortraitService) -> None:
+        self._commands = [UpdateCommand(cli, catalog),
+                          PortraitCommand(cli, catalog, portraits),
+                          PortraitsCommand(cli, catalog, portraits),
+                          ClearCacheCommand(cli, catalog, portraits)]
 
     def commands(self) -> list[Command]:
         return self._commands
