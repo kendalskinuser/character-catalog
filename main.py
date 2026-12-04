@@ -1,4 +1,4 @@
-"""Entry point: python main.py [--catalog [--offline] | --chars | --text]."""
+"""Entry point: python main.py [--gui | --catalog [--offline] | --chars | --text]."""
 
 import sys
 from pathlib import Path
@@ -19,7 +19,7 @@ def chars_mode(terminal, repository):
 
 
 MODES = {"text": text_commands.commands, "chars": chars_mode}
-ALL_MODES = ("catalog", *MODES)
+ALL_MODES = ("gui", "catalog", *MODES)
 
 
 def choose_mode(arguments: list[str]) -> str:
@@ -28,8 +28,8 @@ def choose_mode(arguments: list[str]) -> str:
         mode = arguments[0].removeprefix("--")
         if len(arguments) == 1 and arguments[0].startswith("--") and mode in ALL_MODES:
             return mode
-        raise SystemExit("Usage: python main.py [--catalog | --chars | --text]")
-    answer = input(f"Mode ({'/'.join(ALL_MODES)}, Enter - catalog): ").strip() or "catalog"
+        raise SystemExit("Usage: python main.py [--gui | --catalog | --chars | --text]")
+    answer = input(f"Mode ({'/'.join(ALL_MODES)}, Enter - gui): ").strip() or "gui"
     if answer not in ALL_MODES:
         raise SystemExit("Unknown mode")
     return answer
@@ -39,14 +39,21 @@ def main() -> None:
     arguments = sys.argv[1:]
     offline = "--offline" in arguments
     arguments = [a for a in arguments if a != "--offline"]
-    mode = "catalog" if offline and not arguments else choose_mode(arguments)
-    if mode == "catalog":
+    mode = "gui" if offline and not arguments else choose_mode(arguments)
+    if mode in ("gui", "catalog"):
         folder = app_folder()
         try:
             migrate(SAVES / "catalog.json", folder / "catalog.json")
         except OSError as error:
             print(f"The old save was not copied: {error}")
-        run_catalog(folder, offline)
+        if mode == "catalog":
+            run_catalog(folder, offline)
+            return
+        try:
+            from gui.app import run_window  # imported only when a window is needed
+        except ImportError as error:
+            raise SystemExit(f"The window needs tkinter: {error}")
+        run_window(folder, offline)
         return
     terminal = Terminal(ConsoleReader(), ConsoleDisplayer())
     repository = JsonRepository(SAVES / f"{mode}.json")

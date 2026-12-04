@@ -66,10 +66,12 @@ class CharacterCatalog:
             raise
         return len(ids)
 
-    def load_details(self) -> tuple[int, list[str]]:
+    def load_details(self, progress=None) -> tuple[int, list[str]]:
         """Load all remote characters. Return the count and ids that failed."""
         failed = []
-        for identifier in self.remote_ids:
+        for number, identifier in enumerate(self.remote_ids, start=1):
+            if progress:
+                progress(number, len(self.remote_ids))
             try:
                 self._remote(identifier)
             except (OSError, ValueError):

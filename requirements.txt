@@ -1,0 +1,2 @@
+# optional: shows JPEG and WEBP portraits in the window
+Pillow
